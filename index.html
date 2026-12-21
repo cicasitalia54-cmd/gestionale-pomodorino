@@ -242,10 +242,21 @@ function vHome(){
   </div>`
 }
 function vIncassi(){
-  const r=report(S.ym),max=Math.max(1,...r.days.map(x=>x.lordo||0));
-  return meseBar()+`<div class="grid"><div class="kpi"><div class="l">Totale</div><div class="v">${eur(r.lordo)}</div></div><div class="kpi"><div class="l">Sere</div><div class="v">${r.giorni}</div></div></div>
-  <div class="card" style="margin-top:12px"><h2>Sera per sera</h2>${r.days.length?r.days.slice().reverse().map(x=>`<div class="row" style="display:block"><div style="display:flex;justify-content:space-between"><span>${GG[new Date(x.date+'T12:00').getDay()]} ${dmy(x.date)}</span><b>${eur2(x.lordo)}</b></div><div class="bar"><i style="width:${(x.lordo||0)/max*100}%"></i></div><div class="small mut">contanti ${eur(x.contanti)} · carte ${eur(x.elettronico)}${x.sconti?' · sconti '+eur(x.sconti):''}</div></div>`).join(''):'<p class="mut">Nessuna chiusura per questo mese.</p>'}</div>
-  <p class="small mut">Le chiusure arrivano da sole dalle email di Passepartout, ogni notte.</p>`
+  const r=report(S.ym),sv={};(S.d.incassiSavio||[]).filter(x=>x.date.startsWith(S.ym)).forEach(x=>sv[x.date]=x);
+  const em={};r.days.forEach(x=>em[x.date]=x);
+  const date=[...new Set([...Object.keys(em),...Object.keys(sv)])].sort().reverse();
+  const sg=n=>{const v=Math.round(n*100)/100;return (v>0?'+ ':v<0?'− ':'')+eur2(Math.abs(v))};
+  const cl=n=>Math.abs(n)<1?'pos':n<0?'neg':'';
+  let tE=0,tS=0;date.forEach(d=>{if(em[d]&&sv[d]){tE+=em[d].lordo||0;tS+=(sv[d].contanti||0)+(sv[d].carte||0)}});
+  const svTot=Object.values(sv).reduce((a,x)=>a+x.contanti+x.carte,0);
+  const max=Math.max(1,...r.days.map(x=>x.lordo||0));
+  return meseBar()+`<div class="grid"><div class="kpi"><div class="l">Email (Passepartout)</div><div class="v">${eur(r.lordo)}</div><div class="s">${r.giorni} sere</div></div><div class="kpi"><div class="l">Note di Savio</div><div class="v">${Object.keys(sv).length?eur(svTot):'—'}</div><div class="s">${Object.keys(sv).length} sere</div></div></div>
+  ${tE||tS?`<div class="card" style="margin-top:12px"><div class="row"><span><b>Differenza Savio − email</b><div class="small mut">sulle sere presenti in tutte e due</div></span><b class="r ${cl(tS-tE)}">${sg(tS-tE)}</b></div></div>`:''}
+  <div class="card" style="margin-top:12px"><h2>Sera per sera</h2>${date.length?date.map(d=>{const e=em[d],s=sv[d],st=s?(s.contanti||0)+(s.carte||0):null,df=e&&s?st-(e.lordo||0):null;
+    return `<div class="row" style="display:block"><div style="display:flex;justify-content:space-between;align-items:baseline"><span>${GG[new Date(d+'T12:00').getDay()]} ${dmy(d)}</span>${df==null?`<span class="small mut">${e?'manca nelle note di Savio':'manca la chiusura email'}</span>`:`<b class="${cl(df)}">${Math.abs(df)<1?'✓ uguale':sg(df)}</b>`}</div>
+    ${e?`<div class="bar"><i style="width:${(e.lordo||0)/max*100}%"></i></div>`:''}
+    <div class="small mut" style="display:grid;grid-template-columns:auto 1fr;gap:0 10px;margin-top:3px"><span>Email</span><span>${e?eur2(e.lordo)+' (contanti '+eur(e.contanti)+' · carte '+eur(e.elettronico)+')':'—'}</span><span>Savio</span><span>${s?eur2(st)+' (contanti '+eur(s.contanti)+' · carte '+eur(s.carte)+')':'—'}</span>${e&&s&&Math.abs(df)>=1?`<span></span><span>contanti ${sg(s.contanti-(e.contanti||0))} · carte ${sg(s.carte-(e.elettronico||0))}</span>`:''}</div></div>`}).join(''):'<p class="mut">Nessun incasso per questo mese.</p>'}</div>
+  <p class="small mut">+ = Savio ha scritto più di quanto risulta dalla chiusura di cassa via email; − = ha scritto meno.</p>`
 }
 function vSpese(){
   const r=report(S.ym),oggi=iso(new Date());
